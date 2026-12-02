@@ -108,6 +108,11 @@ class LineItem(Resource):
 
 
 class Document(Resource):
+    @classmethod
+    def deadline_field_for(cls, document_type: str | None) -> str | None:
+        """Return the API deadline field for this document type, if it has one."""
+        return {'invoice': 'date_due', 'quote': 'date_valid', 'order': 'date_valid'}.get(document_type)
+
     document_number: str | None = None
     document_type: str | None = None
     title: str | None = None

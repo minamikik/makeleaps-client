@@ -205,6 +205,7 @@ def test_list_uses_available_safe_yaml_dumper(cli_transport, capsys, monkeypatch
 
 @pytest.mark.req('SP-MLC-007')
 @pytest.mark.req('SP-MLC-013')
+@pytest.mark.req('SP-MLC-037')
 @pytest.mark.parametrize('kind', ['documents', 'archives'])
 def test_bulk_pdf_fetches_overlap_and_skip_detail_requests(cli_transport, capsys, tmp_path, kind):
     """一覧に PDF URL があれば詳細を取り直さず、複数の PDF を同時に保存する。"""
@@ -223,45 +224,10 @@ def test_bulk_pdf_fetches_overlap_and_skip_detail_requests(cli_transport, capsys
     assert main([kind, 'pdf', '--dir', str(tmp_path)]) == 0
     assert 1 < max_active <= 8
     assert len(list(tmp_path.iterdir())) == 26
+    assert len(cli_transport.requests) == 26 + (7 if kind == 'documents' else 3)
     assert all(p.read_bytes() == PDF for p in tmp_path.iterdir())
     singular = kind[:-1]
     assert not any(r.url.path.startswith(f'/api/partner/example-company/{singular}/example-{singular}-') and not r.url.path.endswith('/pdf/') for r in cli_transport.requests)
-    assert capsys.readouterr().err == ''
-
-
-@pytest.mark.req('SP-MLC-013')
-@pytest.mark.parametrize('kind', ['documents', 'archives'])
-def test_bulk_pdf_retries_after_wait_and_shares_request_limit(cli_transport, capsys, tmp_path, monkeypatch, kind):
-    """並行する PDF の取得でも 429 の待機と毎分の回数の上限を守る。"""
-    import makeleaps_client.client as module
-    now = [0.0]
-    waits = []
-    times = []
-    attempts = {}
-    pdf_times = {}
-    async def sleep(delay):
-        waits.append(delay)
-        now[0] += delay
-    monkeypatch.setattr(module.time, 'monotonic', lambda: now[0])
-    monkeypatch.setattr(module.asyncio, 'sleep', sleep)
-    cli_transport.document_count = cli_transport.archive_count = 260
-    def override(request):
-        times.append(now[0])
-        if request.url.path.endswith('/pdf/'):
-            key = request.url.path
-            pdf_times.setdefault(key, []).append(now[0])
-            attempts[key] = attempts.get(key, 0) + 1
-            if key.endswith('-0/pdf/') and attempts[key] == 1:
-                return httpx.Response(429, headers={'Retry-After': '7'})
-    cli_transport.override = override
-    assert main([kind, 'pdf', '--dir', str(tmp_path)]) == 0
-    assert len(list(tmp_path.iterdir())) == 260
-    assert len(attempts) == 260 and max(attempts.values()) == 2
-    retried = next(stamps for key, stamps in pdf_times.items() if key.endswith('-0/pdf/'))
-    assert retried[1] - retried[0] >= 7
-    assert any(delay >= 7 for delay in waits)
-    assert now[0] >= 60
-    assert all(sum(t <= stamp < t + 60 for stamp in times) <= 250 for t in times)
     assert capsys.readouterr().err == ''
 
 

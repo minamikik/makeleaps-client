@@ -12,7 +12,8 @@ from typing import Any
 
 import yaml
 
-from .client import MakeLeapsClient, MakeLeapsError, _DOCUMENT_DEADLINES
+from .client import MakeLeapsClient, MakeLeapsError
+from .models import Document
 
 _PDF_CONCURRENCY = 8
 
@@ -28,7 +29,7 @@ def _record_output(record, *, summary=False):
     if not summary:
         return value
     fields = ('document_number', 'document_type', 'date',
-              _DOCUMENT_DEADLINES.get(value.get('document_type')), 'project_name',
+              Document.deadline_field_for(value.get('document_type')), 'project_name',
               'lineitems', 'subtotal', 'tax', 'total')
     result = {key: value[key] for key in fields if key in value}
     if isinstance(result.get('lineitems'), list):
@@ -334,10 +335,7 @@ async def _execute(args, client_id, client_secret):
         directory.mkdir(parents=True, exist_ok=True)
         existing = {path.name for path in directory.iterdir() if path.is_file()}
         async def save(record, filename):
-            if record.pdf_content_url:
-                content = (await api._request(record.pdf_content_url)).content
-            else:
-                content = await fetch(record.mid)
+            content = await api.get_pdf(record)
             (directory / filename).write_bytes(content)
 
         pending = set()

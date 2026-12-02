@@ -1,0 +1,123 @@
+# SP-MLC-070: permitted imports and public names for each module.
+source_roots = ["src", "tests"]
+root_module = "forbid"
+ignore_type_checking_imports = false
+forbid_circular_dependencies = true
+
+[[modules]]
+path = "makeleaps_client"
+depends_on = ["makeleaps_client.client", "makeleaps_client.models"]
+
+[[modules]]
+path = "makeleaps_client.cli"
+depends_on = ["makeleaps_client.client", "makeleaps_client.models"]
+
+[[modules]]
+path = "makeleaps_client.client"
+depends_on = ["makeleaps_client.transport", "makeleaps_client.models"]
+
+[[modules]]
+path = "makeleaps_client.transport"
+depends_on = []
+
+[[modules]]
+path = "makeleaps_client.models"
+depends_on = []
+
+[[modules]]
+path = "makeleaps_client._version"
+depends_on = []
+
+# Test modules may use public product interfaces and shared synthetic fixtures.
+# Their own product module's internals are granted by the interfaces below.
+[[modules]]
+paths = [
+    "test_cli", "test_clients_contacts", "test_conversion",
+    "test_document_search", "test_document_summary", "test_library",
+    "test_models", "test_module_boundaries", "test_recipient_address",
+    "test_sent", "test_transport",
+]
+depends_on = [
+    "makeleaps_client", "makeleaps_client.cli", "makeleaps_client.client",
+    "makeleaps_client.models", "makeleaps_client.transport", "conftest",
+]
+
+[[modules]]
+path = "test_document_numbers"
+depends_on = [
+    "makeleaps_client", "makeleaps_client.cli", "makeleaps_client.client",
+    "makeleaps_client.models", "makeleaps_client.transport", "conftest",
+    "test_conversion",
+]
+
+# Shared API fixtures belong to no product module and use public interfaces only.
+[[modules]]
+path = "conftest"
+depends_on = [
+    "makeleaps_client", "makeleaps_client.cli", "makeleaps_client.client",
+    "makeleaps_client.models", "makeleaps_client.transport",
+]
+visibility = [
+    "test_cli", "test_clients_contacts", "test_conversion", "test_document_numbers",
+    "test_document_search", "test_document_summary", "test_library",
+    "test_models", "test_module_boundaries", "test_recipient_address",
+    "test_sent", "test_transport",
+]
+
+[[interfaces]]
+from = ['^makeleaps_client$']
+expose = ['^MakeLeapsClient$', '^MakeLeapsError$', '^Partner$', '^Client$', '^Contact$', '^Document$', '^DocumentArchive$', '^LineItem$', '^MarkSentResult$', '^SentStatus$']
+
+[[interfaces]]
+from = ['^makeleaps_client\.cli$']
+expose = ['^main$']
+
+[[interfaces]]
+from = ['^makeleaps_client\.transport$']
+expose = ['^MakeLeapsError$']
+
+[[interfaces]]
+from = ['^makeleaps_client\.transport$']
+expose = ['^Transport$']
+visibility = ['makeleaps_client.client']
+
+[[interfaces]]
+from = ['^makeleaps_client\.client$']
+expose = ['^MakeLeapsClient$', '^MakeLeapsError$']
+
+[[interfaces]]
+from = ['^makeleaps_client\.models$']
+expose = ['^Partner$', '^Client$', '^Contact$', '^Document$', '^DocumentArchive$', '^LineItem$', '^MarkSentResult$', '^SentStatus$']
+
+[[interfaces]]
+from = ['^makeleaps_client\.models$']
+expose = ['^Resource$']
+visibility = ['makeleaps_client.client']
+
+# SP-MLC-070: each test file may access only its own product module's internals.
+[[interfaces]]
+from = ['^makeleaps_client\.cli$']
+expose = ['.*']
+visibility = ['test_cli', 'test_document_summary']
+
+[[interfaces]]
+from = ['^makeleaps_client\.client$']
+expose = ['.*']
+visibility = [
+    'test_library', 'test_clients_contacts', 'test_conversion',
+    'test_document_numbers', 'test_document_search', 'test_recipient_address',
+    'test_sent',
+]
+
+[[interfaces]]
+from = ['^makeleaps_client\.models$']
+expose = ['.*']
+visibility = ['test_models']
+
+[[interfaces]]
+from = ['^makeleaps_client\.transport$']
+expose = ['.*']
+visibility = ['test_transport']
+
+[rules]
+unused_ignore_directives = "error"
